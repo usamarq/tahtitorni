@@ -2,8 +2,6 @@
    self-driving canvas running a parameterized mode of its playground widget.
    Lazy-loaded, paused offscreen, one static frame under reduced motion. */
 
-import { makePerlin } from './flow-field';
-
 type Preview = {
   canvas: HTMLCanvasElement;
   visible: boolean;
@@ -50,69 +48,100 @@ function sizeToHost(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
   return [W, H] as const;
 }
 
-/* ---------- flow field: the real thing, only smaller and slower ---------- */
-function flowPreview(canvas: HTMLCanvasElement): Preview {
+/* ------ color sampler: the finder ring reads a parade of named colors ------ */
+/* exact entries from src/data/color-names.ts, so the card says what the toy would */
+const PARADE: [string, string][] = [
+  ['#029386', 'teal'],
+  ['#EFB435', 'macaroni and cheese'],
+  ['#6A79F7', 'cornflower'],
+  ['#CA6641', 'terracotta'],
+  ['#87AE73', 'sage'],
+  ['#C79FEF', 'lavender'],
+  ['#FFD8B1', 'light peach'],
+  ['#03719C', 'ocean blue'],
+  ['#FC5A50', 'coral'],
+  ['#8AB8FE', 'carolina blue'],
+];
+const toHex = (r: number, g: number, b: number) =>
+  '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1).toUpperCase();
+
+function colorPreview(canvas: HTMLCanvasElement): Preview {
   const ctx = canvas.getContext('2d')!;
-  const noise = makePerlin();
   let W = 0;
   let H = 0;
-  let n = 0;
-  let t = Math.random() * 10;
-  let px: Float32Array, py: Float32Array, ox: Float32Array, oy: Float32Array;
+  let idx = 0;
+  let prev = 0;
+  let from = hexToRgb(PARADE[0][0]);
+  let to = from;
+  let t = 1; /* progress through the current change, 0..1 */
+  let wait = 0;
 
-  function respawn(i: number) {
-    px[i] = ox[i] = Math.random() * W;
-    py[i] = oy[i] = Math.random() * H;
+  /* eased like the toy's readout: the hex counts its way to the new color */
+  const shown = () => {
+    const e = 1 - (1 - t) ** 3;
+    return from.map((c, i) => Math.round(c + (to[i] - c) * e)) as [number, number, number];
+  };
+  function next() {
+    from = shown();
+    prev = idx;
+    idx = (idx + 1) % PARADE.length;
+    to = hexToRgb(PARADE[idx][0]);
+    t = 0;
+    wait = 0;
   }
-  function paintBg() {
-    ctx.fillStyle = `rgb(${bgRGB.join(',')})`;
-    ctx.fillRect(0, 0, W, H);
-  }
-  function advance() {
-    const s = 0.0045;
-    for (let i = 0; i < n; i++) {
-      const a = noise(px[i] * s + t * 0.5, py[i] * s - t * 0.35) * Math.PI * 3.2;
-      ox[i] = px[i];
-      oy[i] = py[i];
-      px[i] += Math.cos(a) * 1.1;
-      py[i] += Math.sin(a) * 1.1;
-      if (px[i] < -4 || px[i] > W + 4 || py[i] < -4 || py[i] > H + 4) respawn(i);
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const [r, g, b] = shown();
+    const cx = Math.max(H * 0.62, W * 0.16);
+    const cy = H / 2;
+    const R = H * 0.3;
+    /* the sample, glowing the way the toy's swatch does */
+    ctx.save();
+    ctx.shadowColor = `rgba(${r}, ${g}, ${b}, 0.55)`;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    /* the finder ring and its four ticks */
+    ctx.strokeStyle = brass(0.9);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      ctx.moveTo(cx + dx * (R + 4), cy + dy * (R + 4));
+      ctx.lineTo(cx + dx * (R + 10), cy + dy * (R + 10));
     }
-    ctx.lineWidth = 1;
-    for (let i = 0; i < n; i++) {
-      if (Math.abs(px[i] - ox[i]) > 6 || Math.abs(py[i] - oy[i]) > 6) continue;
-      ctx.strokeStyle = i % 12 === 0 ? `hsl(${brassHSL} / 0.16)` : `rgba(${starRGB}, 0.08)`;
-      ctx.beginPath();
-      ctx.moveTo(ox[i], oy[i]);
-      ctx.lineTo(px[i], py[i]);
-      ctx.stroke();
-    }
+    ctx.stroke();
+    /* the readout: the hex, and the name once the color has mostly arrived */
+    const tx = cx + R + 26;
+    ctx.fillStyle = `rgba(${starRGB}, 0.92)`;
+    ctx.font = `500 ${Math.round(H * 0.22)}px "JetBrains Mono Variable", Consolas, monospace`;
+    ctx.fillText(toHex(r, g, b), tx, cy - 2);
+    ctx.fillStyle = brass(0.95);
+    ctx.font = `italic 500 ${Math.round(H * 0.19)}px "Newsreader Variable", Georgia, serif`;
+    ctx.fillText(PARADE[t > 0.6 ? idx : prev][1], tx, cy + H * 0.24);
   }
   return {
     canvas,
     visible: false,
     resize() {
       [W, H] = sizeToHost(canvas, ctx);
-      n = Math.max(30, Math.min(90, Math.floor((W * H) / 480)));
-      px = new Float32Array(n);
-      py = new Float32Array(n);
-      ox = new Float32Array(n);
-      oy = new Float32Array(n);
-      for (let i = 0; i < n; i++) respawn(i);
-      paintBg();
+      draw();
     },
-    step() {
-      t += 0.0035;
-      ctx.fillStyle = `rgba(${bgRGB.join(',')}, 0.07)`;
-      ctx.fillRect(0, 0, W, H);
-      advance();
+    step(dt) {
+      if (t < 1) {
+        t = Math.min(1, t + dt / 650);
+        draw();
+        return;
+      }
+      wait += dt;
+      if (wait > 2200) next();
     },
     statik() {
-      paintBg();
-      for (let k = 0; k < 260; k++) {
-        t += 0.0012;
-        advance();
-      }
+      t = 1;
+      draw();
     },
   };
 }
@@ -444,7 +473,7 @@ function digitsPreview(canvas: HTMLCanvasElement): Preview {
 }
 
 const FACTORIES: Record<string, (c: HTMLCanvasElement) => Preview> = {
-  flow: flowPreview,
+  color: colorPreview,
   optimizer: optimizerPreview,
   circle: circlePreview,
   digits: digitsPreview,

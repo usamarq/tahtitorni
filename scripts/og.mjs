@@ -44,7 +44,7 @@ const home = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
 
 /* ----------------------------------------------------- og-playground.png */
 /* A four-panel montage: optimizer contours, digit bars, an imperfect
-   circle with its score, and flow-field trails. */
+   circle with its score, and a color read through the finder ring. */
 
 const PX = 96; // panel row left edge
 const PY = 268;
@@ -109,21 +109,29 @@ const circleArt = (() => {
     <text x="${cx}" y="${cy + 12}" font-family="Georgia, serif" font-size="34" fill="#c9a654" text-anchor="middle">94.2%</text>`;
 })();
 
-/* 04: flow-field trails */
-const flowArt = (() => {
+/* 04: a sample glowing in the finder ring, read back as hex and name */
+const colorArt = (() => {
   const x0 = panelX(3);
-  const paths = [];
-  for (let i = 0; i < 16; i++) {
-    const y = PY + 24 + i * 12 + Math.random() * 6;
-    const amp = 8 + Math.random() * 16;
-    const phase = Math.random() * 40;
-    const d = `M ${x0 + 18} ${y} q 40 ${-amp} 80 ${(Math.random() - 0.5) * 14} t 80 ${(Math.random() - 0.5) * 20 - phase * 0.2} t 54 ${(Math.random() - 0.5) * 12}`;
-    const brassy = i % 5 === 0;
-    paths.push(
-      `<path d="${d}" fill="none" stroke="${brassy ? '#c9a654' : 'rgb(210,222,244)'}" stroke-width="1.2" opacity="${brassy ? 0.65 : 0.22}" stroke-linecap="round"/>`
-    );
-  }
-  return paths.join('');
+  const cx = x0 + 70;
+  const cy = PY + 100;
+  const R = 44;
+  const ticks = [
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+  ]
+    .map(
+      ([dx, dy]) =>
+        `<line x1="${cx + dx * (R + 6)}" y1="${cy + dy * (R + 6)}" x2="${cx + dx * (R + 16)}" y2="${cy + dy * (R + 16)}" stroke="#c9a654" stroke-width="2"/>`
+    )
+    .join('');
+  return `<defs><radialGradient id="swatch-glow"><stop offset="0.55" stop-color="#029386" stop-opacity="0.55"/><stop offset="1" stop-color="#029386" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="${cx}" cy="${cy}" r="${R + 24}" fill="url(#swatch-glow)"/>
+    <circle cx="${cx}" cy="${cy}" r="${R - 8}" fill="#029386"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#c9a654" stroke-width="2"/>${ticks}
+    <text x="${x0 + 142}" y="${cy - 2}" font-family="Consolas, monospace" font-size="20" fill="#e9e5da">#029386</text>
+    <text x="${x0 + 142}" y="${cy + 26}" font-family="Georgia, serif" font-style="italic" font-size="21" fill="#c9a654">teal</text>`;
 })();
 
 const playground = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
@@ -136,8 +144,8 @@ const playground = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000
   ${panelFrame(0, '01 OPTIMIZERS')}${contourArt}
   ${panelFrame(1, '02 DIGITS')}${digitArt}
   ${panelFrame(2, '03 CIRCLE')}${circleArt}
-  ${panelFrame(3, '04 FLOW')}${flowArt}
-  <text x="96" y="576" font-family="Consolas, monospace" font-size="21" fill="#5f6880">usamarq.site/playground · no servers, just canvas</text>
+  ${panelFrame(3, '04 COLOR')}${colorArt}
+  <text x="96" y="576" font-family="Consolas, monospace" font-size="21" fill="#5f6880">usamarq.site/playground · fun experiments to play with</text>
 </svg>`;
 
 if (!only || only === 'home') {

@@ -16,7 +16,7 @@ const work = defineCollection({
     metrics: z.string().optional(),
     links: z.array(z.object({ label: z.string(), href: z.string() })).default([]),
     /* optional pointer to a playground toy that shares the entry's subject */
-    toy: z.enum(['optimizer', 'digits', 'circle', 'flow']).optional(),
+    toy: z.enum(['optimizer', 'digits', 'circle', 'color']).optional(),
   }),
 });
 

@@ -100,11 +100,11 @@ export const toys = [
     href: '/playground#perfect-circle',
   },
   {
-    id: 'flow',
-    title: 'Flow field',
-    desc: 'A thousand particles trace a hidden noise field. Your cursor stirs it.',
+    id: 'color',
+    title: 'Color sampler',
+    desc: 'Hold something up to your camera; it reads back the hex code, a name and a matching star.',
     tag: 'Live',
-    href: '/playground#flow-field',
+    href: '/playground#color-sampler',
   },
 ];
 
